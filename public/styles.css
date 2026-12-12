@@ -345,6 +345,7 @@ body.busy .btn-primary { opacity: .6; pointer-events: none; }
   .cluster .gauge:first-child { grid-column: 1 / -1; justify-content: center; }
   .gauge.small { padding: 10px 12px; }
   .gauge.small b { font-size: 18px; }
+  #stat-last { font-size: 15px; letter-spacing: -.3px; }
   .odometer .d { width: 24px; height: 36px; font-size: 20px; }
   .panel { padding: 14px; border-radius: 16px; }
 
@@ -369,7 +370,12 @@ body.busy .btn-primary { opacity: .6; pointer-events: none; }
   .draft-btns { flex: 1; justify-content: flex-end; }
 
   .filters, .range { width: 100%; }
-  .range input { flex: 1; width: auto; }
+  /* 날짜 칸이 잘리지 않도록: [시작일] ~ [종료일] 한 줄, 조회 버튼은 아래 줄 전체 */
+  .range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; }
+  .range input { width: 100%; min-width: 0; padding: 0 8px; font-size: 15px; }
+  .range .btn { grid-column: 1 / -1; width: 100%; }
+  /* 기록 작성: 시작일은 한 줄 전체 */
+  .bulk .mini:first-child { grid-column: 1 / -1; }
 
   /* 조회 테이블 → 카드 */
   .table-wrap { border: 0; overflow: visible; }
