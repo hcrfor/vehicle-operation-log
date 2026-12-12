@@ -1,9 +1,12 @@
-/* 차량 운행기록부 — 데이터는 브라우저(localStorage)에 저장 */
+/* 차량 운행기록부 — 클라우드(Vercel API) 저장, PC·휴대폰 동기화 */
 (() => {
   'use strict';
 
-  const STORE_KEY = 'vol-data-v1';
-  const SESSION_KEY = 'vol-session';
+  const API = location.protocol === 'file:' ? 'https://vehicle-operation-log.vercel.app/api' : '/api';
+  const SESSION_KEY = 'vol-session';      // { token, plate }
+  const RECENT_KEY = 'vol-recent';        // 최근 로그인 차량 [{ plate, driver }]
+  const CACHE_PREFIX = 'vol-cache:';      // 오프라인 표시용 마지막 데이터
+  const LEGACY_KEY = 'vol-data-v1';       // v1.0 (기기 저장) 데이터
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -21,6 +24,7 @@
     Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 
   const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fromISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -33,38 +37,115 @@
   const buildNote = (project, from, via, to) =>
     [project, from, via, to].map((s) => String(s || '').trim()).filter(Boolean).join('_');
 
-  // ---------- 저장소 ----------
-  let db = load();
-  function load() {
-    try {
-      const d = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (d && d.vehicles && d.records) return d;
-    } catch (_) { /* ignore */ }
-    return { vehicles: {}, records: {} };
-  }
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
-
-  /** 날짜순 정렬 후 직전/누적거리·비고를 처음부터 다시 계산 (주행거리가 기준값) */
-  function recompute(key) {
-    const v = db.vehicles[key];
-    const list = (db.records[key] || []).sort((a, b) => a.date.localeCompare(b.date));
-    let prev = v.initialKm;
+  /** 날짜순 정렬 + 직전/누적거리·비고 계산 (서버와 같은 규칙) */
+  function recompute(vehicle, list) {
+    list.sort((a, b) => a.date.localeCompare(b.date));
+    let prev = vehicle.initialKm;
     for (const r of list) {
       r.prevKm = round1(prev);
       r.totalKm = round1(prev + r.distKm);
-      r.note = buildNote(v.project, r.from, r.via, r.to);
+      r.note = buildNote(vehicle.project, r.from, r.via, r.to);
       prev = r.totalKm;
     }
-    db.records[key] = list;
+    return list;
   }
+  const slim = (r) => ({ id: r.id, date: r.date, distKm: r.distKm, from: r.from, via: r.via, to: r.to });
 
   // ---------- 상태 ----------
-  let current = null;           // 로그인된 차량 key
-  let drafts = [];              // 작성 중인 행
+  let session = readJSON(SESSION_KEY, null);   // { token, plate }
+  let doc = null;                               // { vehicle, records, rev, updatedAt }
+  let drafts = [];
+  let busy = 0;
 
-  const vehicle = () => db.vehicles[current];
-  const records = () => db.records[current] || [];
+  const vehicle = () => doc.vehicle;
+  const records = () => doc.records;
   const lastTotal = () => { const r = records(); return r.length ? r[r.length - 1].totalKm : vehicle().initialKm; };
+
+  // ---------- API ----------
+  async function api(method, path, body, token = session && session.token) {
+    let res;
+    try {
+      res = await fetch(API + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: 'no-store',
+      });
+    } catch (_) {
+      const e = new Error('인터넷에 연결할 수 없습니다. 연결을 확인하세요.');
+      e.offline = true;
+      throw e;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const e = new Error(data.error || `서버 오류 (${res.status})`);
+      e.status = res.status;
+      throw e;
+    }
+    return data;
+  }
+
+  function setBusy(on) {
+    busy += on ? 1 : -1;
+    document.body.classList.toggle('busy', busy > 0);
+    if (busy > 0) setSync('busy', '저장 중…');
+  }
+  function setSync(kind, text) {
+    const el = $('#sync-state');
+    if (!el) return;
+    el.className = `sync ${kind}`;
+    el.textContent = text;
+  }
+  const syncedNow = () => setSync('ok', `동기화 ${new Date().toTimeString().slice(0, 5)}`);
+
+  function setDoc(d) {
+    doc = { vehicle: d.vehicle, records: d.records || [], rev: d.rev, updatedAt: d.updatedAt };
+    localStorage.setItem(CACHE_PREFIX + plateKey(doc.vehicle.plate), JSON.stringify(doc));
+  }
+
+  /** 기록 전체를 서버에 저장. 다른 기기가 먼저 바꿨으면(409) 최신 내용을 불러옴 */
+  async function commit(list, extra = {}) {
+    setBusy(true);
+    try {
+      const out = await api('PUT', '/data', { rev: doc.rev, records: list.map(slim), ...extra });
+      if (out.token) saveSession({ token: out.token, plate: out.vehicle.plate });
+      setDoc(out);
+      syncedNow();
+      return true;
+    } catch (e) {
+      handleError(e);
+      if (e.status === 409) await refresh(true);
+      return false;
+    } finally {
+      setBusy(false);
+      renderAll();
+    }
+  }
+
+  function handleError(e) {
+    if (e.offline) setSync('off', '오프라인');
+    toast(e.message, true);
+    if (e.status === 401) logout();
+  }
+
+  async function refresh(silent = false) {
+    if (!session) return;
+    const btn = $('#btn-refresh');
+    btn && btn.classList.add('spin');
+    try {
+      const d = await api('GET', '/data');
+      const changed = !doc || d.rev !== doc.rev;
+      setDoc(d);
+      syncedNow();
+      if (changed) renderAll();
+      if (!silent && changed) toast('최신 기록을 불러왔습니다.');
+    } catch (e) {
+      if (!silent || e.status === 401) handleError(e);
+      else if (e.offline) setSync('off', '오프라인');
+    } finally {
+      btn && btn.classList.remove('spin');
+    }
+  }
 
   // ---------- 토스트 ----------
   let toastTimer;
@@ -74,77 +155,121 @@
     t.classList.toggle('err', err);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
   }
 
   // =========================================================
   // 로그인 / 등록
   // =========================================================
   function renderAuth() {
-    const list = Object.values(db.vehicles);
-    $('#plate-list').innerHTML = list.map((v) => `<option value="${esc(v.plate)}">${esc(v.driver)} · ${esc(v.project)}</option>`).join('');
+    const list = readJSON(RECENT_KEY, []);
+    $('#plate-list').innerHTML = list.map((v) => `<option value="${esc(v.plate)}">${esc(v.driver)}</option>`).join('');
     $('#plate-chips').innerHTML = list.map((v) =>
       `<button type="button" class="plate-chip" data-plate="${esc(v.plate)}">${esc(v.plate)}<small>${esc(v.driver)}</small></button>`).join('');
-    if (!list.length) switchAuthTab('register');
   }
+  function remember(v) {
+    const list = readJSON(RECENT_KEY, []).filter((x) => plateKey(x.plate) !== plateKey(v.plate));
+    list.unshift({ plate: v.plate, driver: v.driver });
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+  }
+  function forget(plate) {
+    const list = readJSON(RECENT_KEY, []).filter((x) => plateKey(x.plate) !== plateKey(plate));
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+    localStorage.removeItem(CACHE_PREFIX + plateKey(plate));
+  }
+  function saveSession(s) { session = s; localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
 
   function switchAuthTab(name) {
     $$('.tab').forEach((t) => { const on = t.dataset.tab === name; t.classList.toggle('active', on); t.setAttribute('aria-selected', on); });
     $$('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
   }
-
   $$('.tab').forEach((t) => t.addEventListener('click', () => switchAuthTab(t.dataset.tab)));
   $('#plate-chips').addEventListener('click', (e) => {
     const b = e.target.closest('.plate-chip');
-    if (b) login(b.dataset.plate);
+    if (!b) return;
+    $('#login-plate').value = b.dataset.plate;
+    $('#login-pin').focus();
   });
 
-  $('#form-login').addEventListener('submit', (e) => {
+  $('#form-login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    login($('#login-plate').value);
+    const plate = $('#login-plate').value.trim();
+    const pin = $('#login-pin').value.trim();
+    if (!plateKey(plate)) return toast('차량번호를 입력하세요.', true);
+    if (!/^\d{4,6}$/.test(pin)) return toast('PIN은 숫자 4~6자리입니다.', true);
+    setBusy(true);
+    try {
+      const out = await api('POST', '/login', { plate, pin }, null);
+      $('#login-pin').value = '';
+      enter(out);
+    } catch (err) {
+      toast(err.message, true);
+    } finally { setBusy(false); }
   });
 
-  $('#form-register').addEventListener('submit', (e) => {
+  $('#form-register').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     const plate = f.plate.value.trim();
-    const key = plateKey(plate);
     const initialKm = num(f.initialKm.value);
-    if (!key) return toast('차량번호를 입력하세요.', true);
-    if (db.vehicles[key]) return toast('이미 등록된 차량번호입니다. 로그인하세요.', true);
+    if (!plateKey(plate)) return toast('차량번호를 입력하세요.', true);
     if (initialKm === null || initialKm < 0) return toast('최초 운행거리를 올바르게 입력하세요.', true);
-    db.vehicles[key] = {
-      plate, driver: f.driver.value.trim(), project: f.project.value.trim(),
-      initialKm: round1(initialKm), createdAt: new Date().toISOString(),
-    };
-    db.records[key] = [];
-    save();
-    f.reset();
-    toast(`${plate} 차량이 등록되었습니다.`);
-    login(plate);
+    if (!/^\d{4,6}$/.test(f.pin.value)) return toast('PIN은 숫자 4~6자리로 입력하세요.', true);
+    if (f.pin.value !== f.pin2.value) return toast('PIN 확인이 일치하지 않습니다.', true);
+    setBusy(true);
+    try {
+      const out = await api('POST', '/register', {
+        plate, driver: f.driver.value.trim(), project: f.project.value.trim(), initialKm, pin: f.pin.value,
+      }, null);
+      f.reset();
+      toast(`${plate} 차량이 등록되었습니다.`);
+      enter(out);
+    } catch (err) {
+      toast(err.message, true);
+    } finally { setBusy(false); }
   });
 
-  function login(plate) {
-    const key = plateKey(plate);
-    if (!db.vehicles[key]) {
-      toast('등록되지 않은 차량번호입니다. 먼저 차량을 등록하세요.', true);
-      return;
-    }
-    current = key;
-    localStorage.setItem(SESSION_KEY, key);
+  function enter(out) {
+    saveSession({ token: out.token, plate: out.vehicle.plate });
+    setDoc(out);
+    remember(out.vehicle);
     drafts = [];
     showMain();
+    syncedNow();
+    offerLegacyUpload();
   }
 
   function logout() {
-    current = null;
+    session = null;
+    doc = null;
     localStorage.removeItem(SESSION_KEY);
     closeSheets();
     $('#view-main').classList.add('hidden');
     $('#view-auth').classList.remove('hidden');
-    $('#login-plate').value = '';
     renderAuth();
-    switchAuthTab(Object.keys(db.vehicles).length ? 'login' : 'register');
+    switchAuthTab(readJSON(RECENT_KEY, []).length ? 'login' : 'register');
+  }
+
+  /** v1.0(기기 저장)에서 쓰던 기록이 이 기기에 남아 있으면 클라우드로 올리기 제안 */
+  async function offerLegacyUpload() {
+    const legacy = readJSON(LEGACY_KEY, null);
+    const key = plateKey(vehicle().plate);
+    const old = legacy && legacy.records && legacy.records[key];
+    if (!old || !old.length) return;
+    const have = new Set(records().map((r) => r.date));
+    const add = old.filter((r) => !have.has(r.date));
+    const cleanup = () => {
+      delete legacy.records[key];
+      if (legacy.vehicles) delete legacy.vehicles[key];
+      localStorage.setItem(LEGACY_KEY, JSON.stringify(legacy));
+    };
+    if (!add.length) return cleanup();
+    if (!confirm(`이 기기에 저장된 이전 버전 기록 ${add.length}건이 있습니다.\n클라우드로 올려서 PC·휴대폰에서 함께 볼까요?`)) return;
+    const list = [...records(), ...add.map((r) => ({ ...r, id: r.id || uid() }))];
+    if (await commit(recompute(vehicle(), list))) {
+      cleanup();
+      toast(`이전 기록 ${add.length}건을 클라우드에 올렸습니다.`);
+    }
   }
 
   // =========================================================
@@ -153,11 +278,17 @@
   function showMain() {
     $('#view-auth').classList.add('hidden');
     $('#view-main').classList.remove('hidden');
-    renderHeader();
     if (!drafts.length) addRows(1);
-    renderDrafts();
     setRange('month');
     switchView('write');
+    renderAll();
+  }
+
+  function renderAll() {
+    if (!doc || $('#view-main').classList.contains('hidden')) return;
+    renderHeader();
+    renderDrafts();
+    if (!$('#panel-list').classList.contains('hidden')) renderList();
   }
 
   function renderHeader() {
@@ -174,7 +305,6 @@
     const digits = ip.padStart(6, '0').split('');
     $('#odo-total').innerHTML = digits.map((d) => `<span class="d">${d}</span>`).join('') +
       `<span class="sep">.</span><span class="d frac">${fp}</span>`;
-
     const ym = today().slice(0, 7);
     const list = records();
     const month = list.filter((r) => r.date.startsWith(ym)).reduce((s, r) => s + r.distKm, 0);
@@ -191,6 +321,7 @@
     if (name === 'list') renderList();
   }
   $$('.seg-btn').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+  $('#btn-refresh').addEventListener('click', () => refresh());
 
   // =========================================================
   // 기록 작성 (여러 날 일괄)
@@ -202,12 +333,10 @@
     while (used.has(d) || (skipWeekend && isWeekend(d))) d = addDays(d, 1);
     return d;
   }
-
   function lastRoute() {
     const src = drafts[drafts.length - 1] || records()[records().length - 1];
     return src ? { from: src.from, via: src.via, to: src.to } : { from: '', via: '', to: '' };
   }
-
   function addRows(n, start, skipWeekend = false) {
     const used = new Set([...records().map((r) => r.date), ...drafts.map((d) => d.date)]);
     let d = start || nextDate(skipWeekend);
@@ -221,6 +350,11 @@
 
   function renderDrafts() {
     const box = $('#draft-rows');
+    if (!drafts.length) {
+      box.innerHTML = `<div class="empty"><svg class="i big"><use href="#ico-road"/></svg><p>작성할 행이 없습니다. “1일 추가” 또는 “여러 날 추가”를 누르세요.</p></div>`;
+      computeDrafts();
+      return;
+    }
     box.innerHTML = drafts.map((r, i) => `
       <div class="draft-row" data-id="${r.id}">
         <span class="no">${i + 1}</span>
@@ -235,7 +369,6 @@
         <div class="note-preview"><svg class="i"><use href="#ico-pin"/></svg>비고 <b data-note></b></div>
         <div class="msg" data-msg></div>
       </div>`).join('') + placeDatalist();
-    if (!drafts.length) box.innerHTML = `<div class="empty"><svg class="i big"><use href="#ico-road"/></svg><p>작성할 행이 없습니다. “1일 추가” 또는 “여러 날 추가”를 누르세요.</p></div>`;
     computeDrafts();
   }
 
@@ -267,23 +400,20 @@
       let dist = null, total = null;
       if (d.mode === 'total' && t !== null) { total = t; dist = round1(t - prev); }
       else if (k !== null) { dist = k; total = round1(prev + k); }
-
-      d._prev = round1(prev);
       d._dist = dist;
+      let msg = '';
+      if (!d.date) msg = '운행일자를 입력하세요.';
+      else if (existDates.has(d.date)) msg = '이미 기록된 날짜입니다. (조회 · 관리에서 수정하세요)';
+      else if (draftCount[d.date] > 1) msg = '같은 날짜가 중복되었습니다.';
+      else if (dist !== null && dist < 0) msg = '누적거리가 직전거리보다 작습니다.';
+      d._err = msg;
       if (row) {
         $('[data-k="prev"]', row).value = fmt(prev);
         if (d.mode === 'total') $('[data-k="dist"]', row).value = dist === null ? '' : dist;
         else $('[data-k="total"]', row).value = total === null ? '' : total;
         $('[data-note]', row).textContent = buildNote(v.project, d.from, d.via, d.to) || '—';
-
-        let msg = '';
-        if (!d.date) msg = '운행일자를 입력하세요.';
-        else if (existDates.has(d.date)) msg = '이미 기록된 날짜입니다. (조회 · 관리에서 수정하세요)';
-        else if (draftCount[d.date] > 1) msg = '같은 날짜가 중복되었습니다.';
-        else if (dist !== null && dist < 0) msg = '누적거리가 직전거리보다 작습니다.';
         $('[data-msg]', row).textContent = msg;
         row.classList.toggle('error', !!msg);
-        d._err = msg;
       }
       if (dist !== null && dist > 0) sum += dist;
       prev = total === null ? prev : total;
@@ -304,7 +434,7 @@
     computeDrafts();
   });
   $('#draft-rows').addEventListener('change', (e) => {
-    if (e.target.dataset.k === 'date') { // 날짜 바뀌면 정렬 순서 반영
+    if (e.target.dataset.k === 'date') {
       drafts.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       renderDrafts();
     }
@@ -324,7 +454,6 @@
   $('#btn-bulk').addEventListener('click', () => {
     const n = Number($('#bulk-days').value);
     const start = $('#bulk-start').value || null;
-    // 비어있는 기본 행 하나만 있으면 교체
     if (drafts.length === 1 && !drafts[0].dist && !drafts[0].total) drafts = [];
     addRows(n, start, $('#bulk-skip-weekend').checked);
     drafts.sort((a, b) => a.date.localeCompare(b.date));
@@ -337,7 +466,7 @@
     renderDrafts();
   });
 
-  $('#btn-save-draft').addEventListener('click', () => {
+  $('#btn-save-draft').addEventListener('click', async () => {
     computeDrafts();
     if (!drafts.length) return toast('등록할 행이 없습니다.', true);
     for (const [i, d] of drafts.entries()) {
@@ -345,18 +474,14 @@
       if (d._dist === null) return toast(`${i + 1}번 행: 누적거리 또는 주행거리를 입력하세요.`, true);
       if (!d.from.trim() || !d.to.trim()) return toast(`${i + 1}번 행: 출발지와 도착지를 입력하세요.`, true);
     }
-    const list = db.records[current] || (db.records[current] = []);
-    for (const d of drafts) {
-      list.push({ id: uid(), date: d.date, distKm: round1(d._dist), from: d.from.trim(), via: d.via.trim(), to: d.to.trim() });
+    const added = drafts.map((d) => ({ id: uid(), date: d.date, distKm: round1(d._dist), from: d.from.trim(), via: d.via.trim(), to: d.to.trim() }));
+    const n = added.length;
+    const saving = drafts;
+    if (await commit([...records(), ...added])) {
+      if (drafts === saving) { drafts = []; addRows(1); }
+      renderDrafts();
+      toast(`운행기록 ${n}건이 등록되었습니다.`);
     }
-    const n = drafts.length;
-    recompute(current);
-    save();
-    drafts = [];
-    addRows(1);
-    renderDrafts();
-    renderCluster();
-    toast(`운행기록 ${n}건이 등록되었습니다.`);
   });
 
   // =========================================================
@@ -384,6 +509,7 @@
   }
 
   function renderList() {
+    if (!doc) return;
     const list = filtered();
     const sum = round1(list.reduce((s, r) => s + r.distKm, 0));
     const from = $('#f-from').value, to = $('#f-to').value;
@@ -391,7 +517,7 @@
       `<span>기간 <b>${from || '처음'} ~ ${to || '끝'}</b></span><span>운행 <b>${list.length}</b>일</span><span>주행 합계 <b>${fmt(sum)}</b> km</span>`;
     $('#list-empty').classList.toggle('hidden', list.length > 0);
     $('#log-body').innerHTML = list.map((r) => `
-      <tr data-id="${r.id}">
+      <tr data-id="${esc(r.id)}">
         <td class="date" data-label="운행일자">${r.date}<small>(${weekday(r.date)})</small></td>
         <td class="num" data-label="직전거리">${fmt(r.prevKm)}</td>
         <td class="num" data-label="누적거리">${fmt(r.totalKm)}</td>
@@ -408,7 +534,7 @@
       (list.length ? `<tr class="sum"><td class="date">합계</td><td></td><td></td><td class="num dist" data-label="주행 합계">${fmt(sum)}</td><td colspan="5"></td></tr>` : '');
   }
 
-  $('#log-body').addEventListener('click', (e) => {
+  $('#log-body').addEventListener('click', async (e) => {
     const b = e.target.closest('.row-btn');
     if (!b) return;
     const id = b.closest('tr').dataset.id;
@@ -416,13 +542,7 @@
     if (!r) return;
     if (b.dataset.act === 'del') {
       if (!confirm(`${r.date} 운행기록(${fmt(r.distKm)}km)을 삭제할까요?\n이후 기록의 직전·누적거리가 다시 계산됩니다.`)) return;
-      db.records[current] = records().filter((x) => x.id !== id);
-      recompute(current);
-      save();
-      renderList();
-      renderCluster();
-      computeDrafts();
-      toast('삭제되었습니다.');
+      if (await commit(records().filter((x) => x.id !== id))) toast('삭제되었습니다.');
     } else {
       openEdit(r);
     }
@@ -432,7 +552,7 @@
   let editing = null;
   const fe = $('#form-edit');
   function openEdit(r) {
-    editing = r;
+    editing = { ...r };
     fe.date.value = r.date;
     fe.prevKm.value = fmt(r.prevKm);
     fe.totalKm.value = r.totalKm;
@@ -449,23 +569,20 @@
     if (e.target.name === 'distKm') { const k = num(fe.distKm.value); fe.totalKm.value = k === null ? '' : round1(editing.prevKm + k); }
     fe.note.value = buildNote(vehicle().project, fe.from.value, fe.via.value, fe.to.value);
   });
-  fe.addEventListener('submit', (e) => {
+  fe.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!editing) return;
     const dist = num(fe.distKm.value);
     if (dist === null || dist < 0) return toast('주행거리를 올바르게 입력하세요.', true);
     if (!fe.from.value.trim() || !fe.to.value.trim()) return toast('출발지와 도착지를 입력하세요.', true);
     if (records().some((x) => x.id !== editing.id && x.date === fe.date.value)) return toast('같은 날짜의 기록이 이미 있습니다.', true);
-    Object.assign(editing, {
-      date: fe.date.value, distKm: round1(dist),
+    const updated = {
+      id: editing.id, date: fe.date.value, distKm: round1(dist),
       from: fe.from.value.trim(), via: fe.via.value.trim(), to: fe.to.value.trim(),
-    });
-    recompute(current);
-    save();
+    };
+    if (!records().some((x) => x.id === editing.id)) { closeSheets(); return toast('다른 기기에서 삭제된 기록입니다.', true); }
     closeSheets();
-    renderList();
-    renderCluster();
-    computeDrafts();
-    toast('수정되었습니다.');
+    if (await commit(records().map((x) => x.id === updated.id ? updated : x))) toast('수정되었습니다.');
   });
 
   // ----- CSV 내보내기 -----
@@ -502,6 +619,7 @@
   // =========================================================
   function openSheet(sel) { $(sel).classList.remove('hidden'); }
   function closeSheets() { $$('.sheet').forEach((s) => s.classList.add('hidden')); editing = null; }
+  const sheetOpen = () => $$('.sheet').some((s) => !s.classList.contains('hidden'));
   $$('.sheet').forEach((s) => s.addEventListener('click', (e) => {
     if (e.target === s || e.target.closest('[data-close]')) closeSheets();
   }));
@@ -513,26 +631,29 @@
   const fv = $('#form-vehicle');
   $('#m-vehicle').addEventListener('click', () => {
     const v = vehicle();
-    fv.plate.value = v.plate; fv.driver.value = v.driver; fv.project.value = v.project; fv.initialKm.value = v.initialKm;
+    fv.plate.value = v.plate; fv.driver.value = v.driver; fv.project.value = v.project; fv.initialKm.value = v.initialKm; fv.newPin.value = '';
     closeSheets();
     openSheet('#dlg-vehicle');
   });
-  fv.addEventListener('submit', (e) => {
+  fv.addEventListener('submit', async (e) => {
     e.preventDefault();
     const km = num(fv.initialKm.value);
     if (km === null || km < 0) return toast('최초 운행거리를 올바르게 입력하세요.', true);
-    Object.assign(vehicle(), { driver: fv.driver.value.trim(), project: fv.project.value.trim(), initialKm: round1(km) });
-    recompute(current);
-    save();
+    const newPin = fv.newPin.value.trim();
+    if (newPin && !/^\d{4,6}$/.test(newPin)) return toast('새 PIN은 숫자 4~6자리로 입력하세요.', true);
     closeSheets();
-    renderHeader();
-    renderDrafts();
-    renderList();
-    toast('차량 정보가 수정되었습니다.');
+    const ok = await commit(records(), {
+      vehicle: { driver: fv.driver.value.trim(), project: fv.project.value.trim(), initialKm: round1(km) },
+      ...(newPin ? { newPin } : {}),
+    });
+    if (ok) { remember(vehicle()); toast(newPin ? '차량 정보와 PIN이 변경되었습니다.' : '차량 정보가 수정되었습니다.'); }
   });
 
   $('#m-backup').addEventListener('click', () => {
-    download(`운행기록부_백업_${today()}.json`, JSON.stringify({ app: 'vehicle-operation-log', version: 1, exportedAt: new Date().toISOString(), ...db }, null, 2), 'application/json');
+    const v = vehicle();
+    download(`운행기록부_백업_${plateKey(v.plate)}_${today()}.json`,
+      JSON.stringify({ app: 'vehicle-operation-log', version: 2, exportedAt: new Date().toISOString(), vehicle: v, records: records() }, null, 2),
+      'application/json');
     closeSheets();
   });
 
@@ -540,43 +661,67 @@
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    let list;
     try {
       const data = JSON.parse(await file.text());
-      if (!data.vehicles || !data.records) throw new Error('형식 오류');
-      const n = Object.keys(data.vehicles).length;
-      if (!confirm(`백업 파일의 차량 ${n}대 기록으로 덮어씁니다.\n(백업에 없는 차량은 그대로 유지)\n계속할까요?`)) return;
-      for (const k of Object.keys(data.vehicles)) {
-        db.vehicles[k] = data.vehicles[k];
-        db.records[k] = data.records[k] || [];
-        recompute(k);
-      }
-      save();
-      closeSheets();
-      if (current && db.vehicles[current]) { renderHeader(); renderDrafts(); renderList(); }
-      toast(`복원 완료 (차량 ${n}대)`);
-    } catch (err) {
-      toast('백업 파일을 읽을 수 없습니다.', true);
+      const key = plateKey(vehicle().plate);
+      if (Array.isArray(data.records)) list = data.records;                 // v2 (차량 1대)
+      else if (data.records && data.records[key]) list = data.records[key];  // v1 (여러 대)
+      else if (data.records && Object.keys(data.records).length === 1) list = Object.values(data.records)[0];
+      if (!list) throw new Error();
+    } catch (_) {
+      return toast('이 차량의 기록이 담긴 백업 파일이 아닙니다.', true);
     }
+    const have = new Set(records().map((r) => r.date));
+    const add = list.filter((r) => r && r.date && !have.has(r.date));
+    closeSheets();
+    if (!add.length) return toast('새로 가져올 기록이 없습니다. (같은 날짜는 건너뜀)');
+    if (!confirm(`백업 파일에서 ${add.length}건을 가져옵니다.\n(이미 있는 날짜는 건너뜁니다) 계속할까요?`)) return;
+    if (await commit([...records(), ...add.map((r) => ({ ...r, id: r.id || uid() }))])) toast(`${add.length}건을 가져왔습니다.`);
   });
 
-  $('#m-delete-vehicle').addEventListener('click', () => {
+  $('#m-delete-vehicle').addEventListener('click', async () => {
     const v = vehicle();
     const n = records().length;
-    if (!confirm(`${v.plate} 차량과 운행기록 ${n}건을 모두 삭제합니다.\n되돌릴 수 없습니다. 계속할까요?`)) return;
-    delete db.vehicles[current];
-    delete db.records[current];
-    save();
-    toast('차량이 삭제되었습니다.');
-    logout();
+    if (!confirm(`${v.plate} 차량과 운행기록 ${n}건을 클라우드에서 모두 삭제합니다.\nPC와 휴대폰 모두에서 사라지며 되돌릴 수 없습니다. 계속할까요?`)) return;
+    const pin = prompt('삭제하려면 PIN을 입력하세요.');
+    if (!pin) return;
+    setBusy(true);
+    try {
+      await api('DELETE', '/data', { pin: pin.trim() });
+      forget(v.plate);
+      toast('차량이 삭제되었습니다.');
+      logout();
+    } catch (err) {
+      handleError(err);
+    } finally { setBusy(false); }
   });
+
+  // 다른 기기에서 바꾼 내용 반영: 화면으로 돌아올 때 + 1분마다
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && doc && !sheetOpen()) refresh(true); });
+  window.addEventListener('online', () => doc && refresh(true));
+  setInterval(() => { if (!document.hidden && doc && !sheetOpen() && !busy) refresh(true); }, 60000);
 
   // =========================================================
   // 시작
   // =========================================================
-  $('#bulk-start').value = '';
   renderAuth();
-  const saved = localStorage.getItem(SESSION_KEY);
-  if (saved && db.vehicles[saved]) login(db.vehicles[saved].plate);
+  switchAuthTab(readJSON(RECENT_KEY, []).length ? 'login' : 'register');
+  if (session && session.token) {
+    const cached = readJSON(CACHE_PREFIX + plateKey(session.plate), null);
+    if (cached) { setDoc(cached); showMain(); setSync('busy', '불러오는 중…'); }
+    (async () => {
+      try {
+        const d = await api('GET', '/data');
+        setDoc(d);
+        if ($('#view-main').classList.contains('hidden')) showMain(); else renderAll();
+        syncedNow();
+      } catch (e) {
+        if (e.status === 401 || !cached) { if (!e.offline) toast(e.message, true); logout(); }
+        else { setSync('off', '오프라인'); toast('오프라인: 마지막으로 불러온 기록을 보여줍니다.', true); }
+      }
+    })();
+  }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

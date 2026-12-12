@@ -137,6 +137,16 @@ input::placeholder { color: #626b79; }
 }
 .hdr-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .hdr-info strong { font-size: 15px; }
+.hdr-actions { display: flex; align-items: center; gap: 8px; }
+.sync { font-size: 11px; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync.ok::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.sync.busy::before { background: var(--lane); animation: blink .8s infinite alternate; }
+.sync.off::before { background: var(--danger); }
+@keyframes blink { to { opacity: .25; } }
+#btn-refresh.spin .i { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+body.busy .btn-primary { opacity: .6; pointer-events: none; }
 .hdr-info span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ===== 계기판 ===== */
@@ -323,6 +333,10 @@ input::placeholder { color: #626b79; }
   .sheet { align-items: flex-end; padding: 0; }
   .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .sheet-card { border-radius: 18px 18px 0 0; max-width: none; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 520px) {
+  .sync span, .sync { font-size: 0; gap: 0; }
 }
 
 @media (max-width: 380px) {

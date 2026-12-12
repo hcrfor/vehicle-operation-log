@@ -42,6 +42,10 @@
           <datalist id="plate-list"></datalist>
         </label>
         <div id="plate-chips" class="plate-chips"></div>
+        <label class="field">
+          <span>PIN (숫자 4~6자리)</span>
+          <input id="login-pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" autocomplete="current-password" required />
+        </label>
         <button class="btn btn-primary btn-block" type="submit">
           <svg class="i"><use href="#ico-key"/></svg> 시동 걸기 (로그인)
         </button>
@@ -66,12 +70,23 @@
           <span>최초 운행거리 (Km)</span>
           <input name="initialKm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="계기판 누적거리" required />
         </label>
+        <div class="grid2">
+          <label class="field">
+            <span>PIN (숫자 4~6자리)</span>
+            <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" autocomplete="new-password" required />
+          </label>
+          <label class="field">
+            <span>PIN 확인</span>
+            <input name="pin2" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" autocomplete="new-password" required />
+          </label>
+        </div>
+        <p class="hint">PIN은 PC와 휴대폰에서 로그인할 때 사용합니다. 잊지 않도록 기억해 두세요.</p>
         <button class="btn btn-primary btn-block" type="submit">
           <svg class="i"><use href="#ico-car"/></svg> 차량 등록
         </button>
       </form>
     </div>
-    <p class="foot">데이터는 이 기기에 저장됩니다 · 백업/복원은 로그인 후 메뉴에서</p>
+    <p class="foot">기록은 클라우드에 저장되어 PC와 휴대폰에서 함께 사용됩니다</p>
   </section>
 
   <!-- ================= 메인 ================= -->
@@ -83,6 +98,10 @@
         <span id="hdr-project">—</span>
       </div>
       <div class="hdr-actions">
+        <span class="sync" id="sync-state" title="동기화 상태"></span>
+        <button class="icon-btn" id="btn-refresh" title="새로고침" aria-label="새로고침">
+          <svg class="i"><use href="#ico-refresh"/></svg>
+        </button>
         <button class="icon-btn" id="btn-menu" title="메뉴" aria-label="메뉴">
           <svg class="i"><use href="#ico-menu"/></svg>
         </button>
@@ -197,8 +216,8 @@
     <div class="sheet-card">
       <h3>메뉴</h3>
       <button class="sheet-item" id="m-vehicle"><svg class="i"><use href="#ico-car"/></svg> 차량 정보 수정</button>
-      <button class="sheet-item" id="m-backup"><svg class="i"><use href="#ico-download"/></svg> 전체 데이터 백업 (JSON)</button>
-      <label class="sheet-item"><svg class="i"><use href="#ico-upload"/></svg> 백업 파일 복원
+      <button class="sheet-item" id="m-backup"><svg class="i"><use href="#ico-download"/></svg> 이 차량 기록 백업 (JSON)</button>
+      <label class="sheet-item"><svg class="i"><use href="#ico-upload"/></svg> 백업 파일에서 기록 가져오기
         <input type="file" id="m-restore" accept=".json,application/json" hidden />
       </label>
       <button class="sheet-item" id="m-logout"><svg class="i"><use href="#ico-logout"/></svg> 로그아웃 (차량 변경)</button>
@@ -237,6 +256,7 @@
       <label class="field"><span>운전자 이름</span><input name="driver" required /></label>
       <label class="field"><span>사업명</span><input name="project" required /></label>
       <label class="field"><span>최초 운행거리 (Km)</span><input name="initialKm" type="number" inputmode="decimal" step="0.1" min="0" required /></label>
+      <label class="field"><span>새 PIN (바꿀 때만 입력)</span><input name="newPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="변경하지 않으면 비워두세요" autocomplete="new-password" /></label>
       <p class="hint">사업명을 바꾸면 기존 기록의 비고도 새 사업명으로 갱신됩니다.</p>
       <div class="sheet-btns">
         <button type="button" class="btn btn-ghost" data-close>취소</button>
@@ -267,6 +287,7 @@
       <symbol id="ico-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
       <symbol id="ico-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
       <symbol id="ico-road" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"/></symbol>
+      <symbol id="ico-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
       <symbol id="ico-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2" fill="currentColor"/></symbol>
     </defs>
   </svg>
