@@ -328,6 +328,17 @@ body.busy .btn-primary { opacity: .6; pointer-events: none; }
 .danger-card h3 { display: flex; align-items: center; gap: 8px; color: var(--danger); }
 .del-msg { margin: 0 0 14px; line-height: 1.6; font-size: 14px; color: var(--text); }
 .del-msg b { color: var(--danger); }
+.admin-link { display: flex; align-items: center; gap: 6px; margin: 18px auto 0; background: none; border: 0; color: var(--muted); font: 600 13px var(--font); cursor: pointer; }
+.admin-link:hover { color: var(--lane); }
+.admin-card { max-width: 1000px; border-top: 4px solid var(--lane); }
+.admin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.admin-head h3 { margin: 0; }
+.admin-head h3 span { color: var(--lane); font-family: var(--mono); }
+.admin-btns { display: flex; gap: 8px; }
+.admin-table { min-width: 760px; }
+.admin-table .plate { font-weight: 700; white-space: nowrap; }
+.admin-table .act .btn { height: 34px; padding: 0 12px; font-size: 13px; }
+#dlg-admin-pin { z-index: 60; }
 .sheet-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 @keyframes fade { from { opacity: 0; } }

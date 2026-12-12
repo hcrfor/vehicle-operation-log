@@ -124,6 +124,8 @@
   let doc = null;                               // { vehicle, records, rev, updatedAt }
   let drafts = [];
   let busy = 0;
+  let adminPw = null;      // 관리자 비밀번호 (메뉴가 열려 있는 동안만 메모리에)
+  let adminTarget = null;
 
   const vehicle = () => doc.vehicle;
   const records = () => doc.records;
@@ -699,7 +701,7 @@
   // 메뉴 / 시트
   // =========================================================
   function openSheet(sel) { $(sel).classList.remove('hidden'); }
-  function closeSheets() { $$('.sheet').forEach((s) => s.classList.add('hidden')); editing = null; }
+  function closeSheets() { $$('.sheet').forEach((s) => s.classList.add('hidden')); editing = null; adminPw = null; adminTarget = null; }
   const sheetOpen = () => $$('.sheet').some((s) => !s.classList.contains('hidden'));
   $$('.sheet').forEach((s) => s.addEventListener('click', (e) => {
     if (e.target === s || e.target.closest('[data-close]')) closeSheets();
@@ -793,6 +795,92 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && doc && !sheetOpen()) refresh(true); });
   window.addEventListener('online', () => doc && refresh(true));
   setInterval(() => { if (!document.hidden && doc && !sheetOpen() && !busy) refresh(true); }, 60000);
+
+  // =========================================================
+  // 관리자 (PC 프로그램 전용) — 비밀번호는 서버가 확인, 메뉴를 닫으면 잊음
+  // =========================================================
+  const IS_DESKTOP = /VehicleOperationLogDesktop/.test(navigator.userAgent) || location.protocol === 'file:';
+  if (IS_DESKTOP) $('#btn-admin').classList.remove('hidden');
+
+  const fal = $('#form-admin-login');
+  $('#btn-admin').addEventListener('click', () => {
+    fal.password.value = '';
+    openSheet('#dlg-admin-login');
+    setTimeout(() => fal.password.focus(), 50);
+  });
+  fal.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = fal.password.value;
+    if (!pw) return;
+    setBusy(true);
+    try {
+      const out = await api('POST', '/admin', { password: pw, action: 'list' }, null);
+      fal.password.value = '';
+      closeSheets();
+      adminPw = pw;
+      renderAdmin(out.vehicles);
+      openSheet('#dlg-admin');
+    } catch (err) {
+      fal.password.value = '';
+      fal.password.focus();
+      toast(err.message, true);
+    } finally { setBusy(false); }
+  });
+
+  function renderAdmin(list) {
+    $('#admin-count').textContent = `${list.length}대`;
+    $('#admin-empty').classList.toggle('hidden', list.length > 0);
+    $('#admin-body').innerHTML = list.map((v) => `
+      <tr>
+        <td class="plate" data-label="차량번호">${esc(v.plate)}</td>
+        <td data-label="운전자">${esc(v.driver)}</td>
+        <td data-label="사업명">${esc(v.project)}</td>
+        <td class="num" data-label="기록 건수">${v.records}건</td>
+        <td data-label="마지막 운행일">${v.lastDate ? `${v.lastDate}(${weekday(v.lastDate)})` : '—'}</td>
+        <td class="num" data-label="누적거리">${fmt(v.totalKm)} km</td>
+        <td class="act"><button type="button" class="btn btn-ghost" data-reset="${esc(v.plate)}"><svg class="i"><use href="#ico-key"/></svg> 재설정</button></td>
+      </tr>`).join('');
+  }
+  async function reloadAdmin() {
+    if (!adminPw) return;
+    try {
+      const out = await api('POST', '/admin', { password: adminPw, action: 'list' }, null);
+      renderAdmin(out.vehicles);
+    } catch (err) {
+      toast(err.message, true);
+      if (err.status === 403 || err.status === 429) closeSheets();
+    }
+  }
+  $('#btn-admin-reload').addEventListener('click', reloadAdmin);
+  $('#btn-admin-close').addEventListener('click', () => { closeSheets(); toast('관리자 메뉴를 닫았습니다.'); });
+
+  const fap = $('#form-admin-pin');
+  $('#admin-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-reset]');
+    if (!b) return;
+    adminTarget = b.dataset.reset;
+    $('#admin-pin-plate').textContent = adminTarget;
+    fap.pin.value = ''; fap.pin2.value = '';
+    openSheet('#dlg-admin-pin');
+    setTimeout(() => fap.pin.focus(), 50);
+  });
+  $('#btn-admin-pin-cancel').addEventListener('click', () => $('#dlg-admin-pin').classList.add('hidden'));
+  fap.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!/^\d{4,6}$/.test(fap.pin.value)) return toast('새 PIN은 숫자 4~6자리로 입력하세요.', true);
+    if (fap.pin.value !== fap.pin2.value) return toast('새 PIN 확인이 일치하지 않습니다.', true);
+    setBusy(true);
+    try {
+      await api('POST', '/admin', { password: adminPw, action: 'reset-pin', plate: adminTarget, newPin: fap.pin.value }, null);
+      $('#dlg-admin-pin').classList.add('hidden');
+      toast(`${adminTarget} 차량의 PIN을 재설정했습니다.`);
+      fap.pin.value = ''; fap.pin2.value = '';
+      reloadAdmin();
+    } catch (err) {
+      toast(err.message, true);
+      if (err.status === 403 || err.status === 429) closeSheets();
+    } finally { setBusy(false); }
+  });
 
   // =========================================================
   // 시작

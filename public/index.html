@@ -110,6 +110,7 @@
           <svg class="i"><use href="#ico-car"/></svg> 차량 등록
         </button>
       </form>
+      <button type="button" class="admin-link hidden" id="btn-admin"><svg class="i"><use href="#ico-key"/></svg> 관리자 로그인</button>
     </div>
    </div>
     <p class="foot">기록은 클라우드에 저장되어 PC와 휴대폰에서 함께 사용됩니다</p>
@@ -302,6 +303,57 @@
       <div class="sheet-btns">
         <button type="button" class="btn btn-ghost" data-close>취소</button>
         <button type="submit" class="btn btn-danger"><svg class="i"><use href="#ico-trash"/></svg> 영구 삭제</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 관리자 로그인 -->
+  <div id="dlg-admin-login" class="sheet hidden" role="dialog" aria-modal="true">
+    <form class="sheet-card" id="form-admin-login" autocomplete="off">
+      <h3>관리자 로그인</h3>
+      <label class="field"><span>관리자 비밀번호</span>
+        <input name="password" type="password" autocomplete="current-password" required />
+      </label>
+      <p class="hint">등록된 전체 차량을 보고 PIN을 재설정할 수 있습니다.</p>
+      <div class="sheet-btns">
+        <button type="button" class="btn btn-ghost" data-close>취소</button>
+        <button type="submit" class="btn btn-primary">로그인</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 관리자: 전체 차량 -->
+  <div id="dlg-admin" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-card admin-card">
+      <div class="admin-head">
+        <h3>관리자 · 등록된 전체 차량 <span id="admin-count"></span></h3>
+        <div class="admin-btns">
+          <button type="button" class="btn btn-ghost" id="btn-admin-reload"><svg class="i"><use href="#ico-refresh"/></svg> 새로고침</button>
+          <button type="button" class="btn btn-ghost" id="btn-admin-close">관리자 로그아웃</button>
+        </div>
+      </div>
+      <div class="table-wrap admin-table-wrap">
+        <table class="log-table admin-table">
+          <thead><tr><th>차량번호</th><th>운전자</th><th>사업명</th><th class="num">기록 건수</th><th>마지막 운행일</th><th class="num">누적거리</th><th class="act">PIN</th></tr></thead>
+          <tbody id="admin-body"></tbody>
+        </table>
+        <div class="empty hidden" id="admin-empty"><p>등록된 차량이 없습니다.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자: PIN 재설정 -->
+  <div id="dlg-admin-pin" class="sheet hidden" role="dialog" aria-modal="true">
+    <form class="sheet-card" id="form-admin-pin" autocomplete="off">
+      <h3>PIN 재설정 · <span id="admin-pin-plate"></span></h3>
+      <div class="grid2">
+        <label class="field"><span>새 PIN (숫자 4~6자리)</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="new-password" required /></label>
+        <label class="field"><span>새 PIN 확인</span><input name="pin2" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="new-password" required /></label>
+      </div>
+      <p class="hint">재설정하면 그 차량의 PIN 오류 잠금도 풀리고, 이미 로그인된 기기는 새 PIN으로 다시 로그인해야 합니다. 새 PIN을 차량 주인에게 알려 주세요.</p>
+      <div class="sheet-btns">
+        <button type="button" class="btn btn-ghost" id="btn-admin-pin-cancel">취소</button>
+        <button type="submit" class="btn btn-primary">PIN 재설정</button>
       </div>
     </form>
   </div>

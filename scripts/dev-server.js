@@ -24,6 +24,7 @@ if (useMem) {
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
   process.env.KV_REST_API_URL = `http://localhost:${PORT}/__redis`;
   process.env.KV_REST_API_TOKEN = 'local-dev-token';
+  process.env.ADMIN_PASSWORD = 'local-admin-test'; // 로컬 메모리 DB 테스트 전용
 }
 function memRedis([cmd, ...a]) {
   switch (cmd.toUpperCase()) {
@@ -31,6 +32,12 @@ function memRedis([cmd, ...a]) {
     case 'SET': if (a[2] === 'NX' && mem.has(a[0])) return null; mem.set(a[0], a[1]); return 'OK';
     case 'DEL': return mem.delete(a[0]) ? 1 : 0;
     case 'EXISTS': return mem.has(a[0]) ? 1 : 0;
+    case 'MGET': return a.map((k) => (mem.has(k) ? mem.get(k) : null));
+    case 'SCAN': { // MATCH 접두사만 지원, 한 번에 전부 반환
+      const pat = a[a.indexOf('MATCH') + 1] || '*';
+      const pre = pat.replace(/\*$/, '');
+      return ['0', [...mem.keys()].filter((k) => k.startsWith(pre))];
+    }
     case 'INCR': { const n = (Number(mem.get(a[0])) || 0) + 1; mem.set(a[0], String(n)); return n; }
     case 'EXPIRE': return 1;
     case 'EVAL': { // CAS 스크립트만 지원
