@@ -315,6 +315,12 @@ body.busy .btn-primary { opacity: .6; pointer-events: none; }
 .sheet-item:hover { border-color: var(--lane); }
 .sheet-item.danger { color: var(--danger); }
 .sheet-item.danger:hover { border-color: var(--danger); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #ff7373; }
+.danger-card { border-top: 4px solid var(--danger); }
+.danger-card h3 { display: flex; align-items: center; gap: 8px; color: var(--danger); }
+.del-msg { margin: 0 0 14px; line-height: 1.6; font-size: 14px; color: var(--text); }
+.del-msg b { color: var(--danger); }
 .sheet-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 @keyframes fade { from { opacity: 0; } }

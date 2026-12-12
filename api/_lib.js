@@ -69,7 +69,7 @@ async function verifyPinWithLock(key, pin, doc) {
     const n = await redis('INCR', failKey(key));
     await redis('EXPIRE', failKey(key), String(LOCK_SECONDS));
     const left = MAX_FAILS - Number(n);
-    throw httpError(401, left > 0 ? `PIN이 맞지 않습니다. (남은 시도 ${left}회)` : 'PIN을 여러 번 틀려 10분간 잠겼습니다.');
+    throw httpError(403, left > 0 ? `PIN이 맞지 않습니다. (남은 시도 ${left}회)` : 'PIN을 여러 번 틀려 10분간 잠겼습니다.');
   }
   await redis('DEL', failKey(key));
 }

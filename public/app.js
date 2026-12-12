@@ -744,19 +744,30 @@
     if (await commit([...records(), ...add.map((r) => ({ ...r, id: r.id || uid() }))])) toast(`${add.length}건을 가져왔습니다.`);
   });
 
-  $('#m-delete-vehicle').addEventListener('click', async () => {
+  const fd = $('#form-delete');
+  $('#m-delete-vehicle').addEventListener('click', () => {
     const v = vehicle();
-    const n = records().length;
-    if (!confirm(`${v.plate} 차량과 운행기록 ${n}건을 클라우드에서 모두 삭제합니다.\nPC와 휴대폰 모두에서 사라지며 되돌릴 수 없습니다. 계속할까요?`)) return;
-    const pin = prompt('삭제하려면 PIN을 입력하세요.');
-    if (!pin) return;
+    $('#del-msg').innerHTML = `<b>${esc(v.plate)}</b> 차량과 운행기록 <b>${records().length}건</b>을 클라우드에서 모두 삭제합니다.<br>PC와 휴대폰 모두에서 사라지며 <b>되돌릴 수 없습니다.</b><br>필요하면 먼저 메뉴의 백업으로 저장해 두세요.`;
+    fd.pin.value = '';
+    closeSheets();
+    openSheet('#dlg-delete');
+    setTimeout(() => fd.pin.focus(), 50);
+  });
+  fd.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pin = fd.pin.value.trim();
+    if (!/^\d{4,6}$/.test(pin)) return toast('PIN은 숫자 4~6자리입니다.', true);
+    const v = vehicle();
     setBusy(true);
     try {
-      await api('DELETE', '/data', { pin: pin.trim() });
+      await api('DELETE', '/data', { pin });
       forget(v.plate);
-      toast('차량이 삭제되었습니다.');
+      closeSheets();
+      toast(`${v.plate} 차량과 기록이 삭제되었습니다.`);
       logout();
     } catch (err) {
+      fd.pin.value = '';
+      fd.pin.focus();
       handleError(err);
     } finally { setBusy(false); }
   });

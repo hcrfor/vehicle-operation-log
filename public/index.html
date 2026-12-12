@@ -291,6 +291,21 @@
     </form>
   </div>
 
+  <!-- 차량 삭제 확인 -->
+  <div id="dlg-delete" class="sheet hidden" role="dialog" aria-modal="true">
+    <form class="sheet-card danger-card" id="form-delete" autocomplete="off">
+      <h3><svg class="i"><use href="#ico-trash"/></svg> 차량과 기록 삭제</h3>
+      <p class="del-msg" id="del-msg"></p>
+      <label class="field"><span>PIN 입력</span>
+        <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" autocomplete="current-password" required />
+      </label>
+      <div class="sheet-btns">
+        <button type="button" class="btn btn-ghost" data-close>취소</button>
+        <button type="submit" class="btn btn-danger"><svg class="i"><use href="#ico-trash"/></svg> 영구 삭제</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- 아이콘 -->
