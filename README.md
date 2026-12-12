@@ -33,7 +33,7 @@
 ```bash
 npm install
 npm start          # 데스크탑 앱 실행 (Electron)
-npm run serve      # 웹+API 로컬 실행 (http://localhost:5173, .env.local 없으면 메모리 DB)
+npm run serve      # 웹+API 로컬 실행 (http://localhost:5173, 메모리 DB · USE_CLOUD_DB=1 이면 실제 DB)
 npm run icons      # public/icons/icon.svg → PNG 아이콘 생성
 npm run dist       # Windows 실행파일 빌드 (dist/)
 ```

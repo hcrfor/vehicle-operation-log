@@ -333,17 +333,13 @@
     while (used.has(d) || (skipWeekend && isWeekend(d))) d = addDays(d, 1);
     return d;
   }
-  function lastRoute() {
-    const src = drafts[drafts.length - 1] || records()[records().length - 1];
-    return src ? { from: src.from, via: src.via, to: src.to } : { from: '', via: '', to: '' };
-  }
   function addRows(n, start, skipWeekend = false) {
     const used = new Set([...records().map((r) => r.date), ...drafts.map((d) => d.date)]);
     let d = start || nextDate(skipWeekend);
     for (let i = 0; i < n; i++) {
       while (used.has(d) || (skipWeekend && isWeekend(d))) d = addDays(d, 1);
       used.add(d);
-      drafts.push({ id: uid(), date: d, total: '', dist: '', mode: 'dist', ...lastRoute() });
+      drafts.push({ id: uid(), date: d, total: '', dist: '', mode: 'dist', from: '', via: '', to: '' });
       d = addDays(d, 1);
     }
   }

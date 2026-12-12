@@ -1,5 +1,5 @@
 // 로컬 개발 서버: public/ 정적 파일 + api/*.js 함수 실행
-// 실행: node scripts/dev-server.js  (.env.local 에 KV_REST_API_URL/TOKEN 이 없으면 메모리 DB 사용)
+// 실행: node scripts/dev-server.js  (기본: 메모리 DB / USE_CLOUD_DB=1 이면 .env.local 의 실제 DB)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -16,10 +16,12 @@ if (fs.existsSync(envFile)) {
   }
 }
 
-// 메모리 Redis (REST 흉내) — 실제 DB가 없을 때만
+// 메모리 Redis (REST 흉내) — 기본값. 실제 클라우드 DB는 USE_CLOUD_DB=1 일 때만 사용 (운영 데이터 보호)
 const mem = new Map();
-const useMem = !(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL);
+const useMem = process.env.USE_CLOUD_DB !== '1' || !(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL);
 if (useMem) {
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
   process.env.KV_REST_API_URL = `http://localhost:${PORT}/__redis`;
   process.env.KV_REST_API_TOKEN = 'local-dev-token';
 }
