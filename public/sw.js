@@ -1,4 +1,4 @@
-﻿// ?ㅽ듃?뚰겕 ?곗꽑, ?ㅽ뙣 ??罹먯떆 (?ㅽ봽?쇱씤 ?ъ슜 吏??
+// ?ㅽ듃?뚰겕 ?곗꽑, ?ㅽ뙣 ??罹먯떆 (?ㅽ봽?쇱씤 ?ъ슜 吏??
 const CACHE = 'vol-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
