@@ -1,0 +1,41 @@
+{
+  "name": "vehicle-operation-log",
+  "version": "1.0.0",
+  "description": "차량 운행기록부 (데스크탑 + 모바일 웹)",
+  "main": "electron/main.js",
+  "author": "Han SungAn",
+  "license": "ISC",
+  "scripts": {
+    "start": "electron .",
+    "icons": "electron scripts/make-icons.js",
+    "serve": "npx --yes serve public -l 5173",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.vehicleoperationlog.app",
+    "productName": "VehicleOperationLog",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["electron/**/*", "public/**/*", "package.json"],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "차량 운행기록부",
+      "artifactName": "VehicleOperationLog-Setup-${version}.${ext}"
+    },
+    "portable": { "artifactName": "VehicleOperationLog-Portable-${version}.${ext}" }
+  }
+}
