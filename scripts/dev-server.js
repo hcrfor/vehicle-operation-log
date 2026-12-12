@@ -30,6 +30,7 @@ function memRedis([cmd, ...a]) {
     case 'GET': return mem.has(a[0]) ? mem.get(a[0]) : null;
     case 'SET': if (a[2] === 'NX' && mem.has(a[0])) return null; mem.set(a[0], a[1]); return 'OK';
     case 'DEL': return mem.delete(a[0]) ? 1 : 0;
+    case 'EXISTS': return mem.has(a[0]) ? 1 : 0;
     case 'INCR': { const n = (Number(mem.get(a[0])) || 0) + 1; mem.set(a[0], String(n)); return n; }
     case 'EXPIRE': return 1;
     case 'EVAL': { // CAS 스크립트만 지원

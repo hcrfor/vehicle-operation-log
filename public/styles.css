@@ -118,6 +118,13 @@ input::placeholder { color: #626b79; }
   cursor: pointer; border: 2px solid #1e2b4a; background: #fff; color: #111; border-radius: 6px;
   font: 700 14px var(--font); padding: 5px 10px; letter-spacing: .5px;
 }
+.chip-wrap { display: inline-flex; align-items: stretch; }
+.chip-wrap .plate-chip { border-radius: 6px 0 0 6px; }
+.chip-x {
+  width: 30px; border: 2px solid #1e2b4a; border-left: 0; border-radius: 0 6px 6px 0;
+  background: #e9ecf1; color: #555; font: 700 16px var(--font); cursor: pointer; padding: 0;
+}
+.chip-x:hover { background: #ffdede; color: #c62828; }
 .plate-chip small { display: block; font-weight: 500; font-size: 11px; color: #555; letter-spacing: 0; }
 .foot { color: #6c7482; font-size: 12px; margin-top: 16px; text-align: center; }
 

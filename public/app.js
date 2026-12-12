@@ -233,7 +233,20 @@
     const list = readJSON(RECENT_KEY, []);
     $('#plate-list').innerHTML = list.map((v) => `<option value="${esc(v.plate)}">${esc(v.driver)}</option>`).join('');
     $('#plate-chips').innerHTML = list.map((v) =>
-      `<button type="button" class="plate-chip" data-plate="${esc(v.plate)}">${esc(v.plate)}<small>${esc(v.driver)}</small></button>`).join('');
+      `<span class="chip-wrap"><button type="button" class="plate-chip" data-plate="${esc(v.plate)}">${esc(v.plate)}<small>${esc(v.driver)}</small></button>` +
+      `<button type="button" class="chip-x" data-forget="${esc(v.plate)}" title="목록에서 지우기" aria-label="${esc(v.plate)} 목록에서 지우기">×</button></span>`).join('');
+  }
+  /** 이 기기의 '최근 차량' 중 다른 기기에서 삭제된 차량번호를 목록에서 뺌 */
+  async function pruneRecent() {
+    const list = readJSON(RECENT_KEY, []);
+    if (!list.length) return;
+    try {
+      const { exists } = await api('POST', '/exists', { plates: list.map((v) => v.plate) }, null);
+      const gone = list.filter((v) => exists[v.plate] === false);
+      if (!gone.length) return;
+      gone.forEach((v) => forget(v.plate));
+      renderAuth();
+    } catch (_) { /* 오프라인이면 그대로 둠 */ }
   }
   function remember(v) {
     const list = readJSON(RECENT_KEY, []).filter((x) => plateKey(x.plate) !== plateKey(v.plate));
@@ -253,6 +266,8 @@
   }
   $$('.tab').forEach((t) => t.addEventListener('click', () => switchAuthTab(t.dataset.tab)));
   $('#plate-chips').addEventListener('click', (e) => {
+    const x = e.target.closest('.chip-x');
+    if (x) { forget(x.dataset.forget); renderAuth(); return; }
     const b = e.target.closest('.plate-chip');
     if (!b) return;
     $('#login-plate').value = b.dataset.plate;
@@ -271,6 +286,7 @@
       $('#login-pin').value = '';
       enter(out);
     } catch (err) {
+      if (err.status === 404) { forget(plate); renderAuth(); $('#login-plate').value = ''; }
       toast(err.message, true);
     } finally { setBusy(false); }
   });
@@ -315,6 +331,7 @@
     $('#view-main').classList.add('hidden');
     $('#view-auth').classList.remove('hidden');
     renderAuth();
+    pruneRecent();
     switchAuthTab(readJSON(RECENT_KEY, []).length ? 'login' : 'register');
   }
 
@@ -782,6 +799,7 @@
   // =========================================================
   renderAuth();
   switchAuthTab(readJSON(RECENT_KEY, []).length ? 'login' : 'register');
+  if (!session || !session.token) pruneRecent();
   if (session && session.token) {
     const cached = readJSON(CACHE_PREFIX + plateKey(session.plate), null);
     if (cached) { setDoc(cached); showMain(); setSync('busy', '불러오는 중…'); }
