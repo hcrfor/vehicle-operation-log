@@ -26,7 +26,7 @@
 ## 사용 방법
 
 - **모바일**: Vercel 주소로 접속한 뒤 브라우저 메뉴에서 "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있습니다.
-- **데스크탑**: [Releases](../../releases)에서 `VehicleOperationLog-Setup-x.y.z.exe`(설치형) 또는 `VehicleOperationLog-Portable-x.y.z.exe`(설치 없이 실행)를 내려받습니다.
+- **데스크탑**: [Releases](../../releases)에서 설치형 또는 포터블(설치 없이 실행) 파일을 내려받습니다. (GitHub는 한글 파일명을 허용하지 않아 다운로드 파일명은 `VehicleOperationLog-...exe`, 로컬 빌드 파일명은 `차량운행기록부-설치형/포터블-x.y.z.exe`)
 
 ## 개발
 
