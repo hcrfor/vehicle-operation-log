@@ -121,6 +121,70 @@ input::placeholder { color: #626b79; }
 .plate-chip small { display: block; font-weight: 500; font-size: 11px; color: #555; letter-spacing: 0; }
 .foot { color: #6c7482; font-size: 12px; margin-top: 16px; text-align: center; }
 
+/* 로그인 화면 래퍼 (모바일: 카드 하나 / 데스크탑: 좌측 소개 + 우측 폼) */
+.auth-shell { width: 100%; max-width: 420px; }
+.auth-hero { display: none; }
+.reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.reg-grid > .field { grid-column: 1 / -1; }
+.reg-grid > .field:nth-last-child(-n+2) { grid-column: auto; }
+
+@media (min-width: 1000px) {
+  .auth-view { padding: 40px; }
+  .auth-shell {
+    max-width: 1160px; display: grid; grid-template-columns: 1.15fr 1fr; min-height: 660px;
+    border: 1px solid var(--line); border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5);
+    background: rgba(32,37,45,.92);
+  }
+  .auth-hero {
+    display: flex; flex-direction: column; gap: 30px; position: relative; overflow: hidden;
+    padding: 54px 52px 170px;
+    background:
+      radial-gradient(90% 70% at 10% 0%, rgba(255,200,61,.16), transparent 60%),
+      linear-gradient(160deg, #232a34 0%, #161a20 70%);
+    border-right: 1px solid var(--line);
+  }
+  .auth-hero::before { /* 상단 경고 스트라이프 */
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px;
+    background: repeating-linear-gradient(135deg, var(--lane) 0 14px, #111 14px 28px);
+  }
+  .eyebrow { font-size: 12px; letter-spacing: 3px; color: var(--lane); font-weight: 700; }
+  .hero-top h2 { margin: 14px 0 14px; font-size: 38px; line-height: 1.25; letter-spacing: -1px; }
+  .hero-top h2 em { font-style: normal; color: var(--lane); }
+  .hero-top p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; max-width: 460px; }
+  .hero-odo {
+    align-self: flex-start; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+    padding: 16px 20px; border-radius: 16px; border: 1px solid var(--line);
+    background: radial-gradient(120% 140% at 50% 0%, #2a313c 0%, #111418 75%);
+  }
+  .hero-odo .odometer .d { width: 30px; height: 44px; font-size: 26px; }
+  .hero-feats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .hero-feats li { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid #2f3641; }
+  .hero-feats .i { width: 22px; height: 22px; color: var(--lane); margin-top: 2px; }
+  .hero-feats b { display: block; font-size: 14px; margin-bottom: 3px; }
+  .hero-feats span { font-size: 12.5px; color: var(--muted); }
+  .hero-road { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 140px; }
+
+  .auth-shell .auth-card {
+    max-width: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; backdrop-filter: none;
+    padding: 54px 52px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .auth-shell .auth-card::before { display: none; }
+  .auth-shell .brand { margin-bottom: 26px; }
+  .auth-shell .brand h1 { font-size: 24px; }
+  .reg-grid > .field, .reg-grid > .field:nth-last-child(-n+2) { grid-column: auto; }
+  .auth-shell input { height: 46px; }
+  .auth-shell .btn-block { height: 52px; font-size: 16px; }
+  .auth-shell .tab { height: 42px; font-size: 15px; }
+}
+
+@media (min-width: 1000px) {
+  .seg { max-width: 460px; }
+  .seg-btn { height: 40px; font-size: 14px; }
+}
+@media (min-width: 1500px) {
+  #view-main { max-width: 1400px; }
+}
+
 /* ===== 상단바 ===== */
 #view-main { max-width: 1180px; margin: 0 auto; padding: 0 14px 40px; }
 .topbar {

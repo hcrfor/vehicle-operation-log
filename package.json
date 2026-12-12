@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "vehicle-operation-log",
-  "version": "1.1.0",
-  "description": "차량 운행기록부 (데스크탑 + 모바일 웹)",
+  "version": "1.1.1",
+  "description": "李⑤웾 ?댄뻾湲곕줉遺 (?곗뒪?ы깙 + 紐⑤컮????",
   "main": "electron/main.js",
   "author": "Han SungAn",
   "license": "ISC",
@@ -33,7 +33,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "차량 운행기록부",
+      "shortcutName": "李⑤웾 ?댄뻾湲곕줉遺",
       "artifactName": "VehicleOperationLog-Setup-${version}.${ext}"
     },
     "portable": { "artifactName": "VehicleOperationLog-Portable-${version}.${ext}" }

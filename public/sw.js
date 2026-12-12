@@ -1,5 +1,5 @@
-// 네트워크 우선, 실패 시 캐시 (오프라인 사용 지원)
-const CACHE = 'vol-v2';
+﻿// ?ㅽ듃?뚰겕 ?곗꽑, ?ㅽ뙣 ??罹먯떆 (?ㅽ봽?쇱씤 ?ъ슜 吏??
+const CACHE = 'vol-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

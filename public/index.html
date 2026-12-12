@@ -18,6 +18,31 @@
 
   <!-- ================= 로그인 / 차량 등록 ================= -->
   <section id="view-auth" class="view auth-view">
+   <div class="auth-shell">
+    <aside class="auth-hero" aria-hidden="true">
+      <div class="hero-top">
+        <span class="eyebrow">DRIVING LOG · 차량 운행일지</span>
+        <h2>오늘의 운행을<br><em>계기판처럼</em> 정확하게</h2>
+        <p>출발지와 도착지, 주행거리만 넣으면 직전·누적거리와 비고가 자동으로 채워집니다. PC에서 쓰고 휴대폰에서 이어서 쓰세요.</p>
+      </div>
+      <div class="hero-odo">
+        <span class="g-label">TOTAL DISTANCE</span>
+        <div class="odometer"><span class="d">0</span><span class="d">1</span><span class="d">5</span><span class="d">3</span><span class="d">3</span><span class="d">4</span><span class="sep">.</span><span class="d frac">0</span></div>
+        <span class="g-unit">km</span>
+      </div>
+      <ul class="hero-feats">
+        <li><svg class="i"><use href="#ico-calendar"/></svg><div><b>여러 날 한 번에</b><span>5일 · 10일치 운행을 한꺼번에 등록</span></div></li>
+        <li><svg class="i"><use href="#ico-pin"/></svg><div><b>비고 자동 작성</b><span>사업명_출발지_경유지_도착지</span></div></li>
+        <li><svg class="i"><use href="#ico-refresh"/></svg><div><b>PC · 휴대폰 동기화</b><span>어디서 입력해도 같은 기록</span></div></li>
+        <li><svg class="i"><use href="#ico-download"/></svg><div><b>엑셀 저장</b><span>기간별 운행기록부를 CSV로</span></div></li>
+      </ul>
+      <svg class="hero-road" viewBox="0 0 600 160" preserveAspectRatio="none">
+        <path d="M230 0 L370 0 L600 160 L0 160 Z" fill="#0f1115"/>
+        <path d="M230 0 L0 160" stroke="#f4f6f8" stroke-width="3" opacity=".5"/>
+        <path d="M370 0 L600 160" stroke="#f4f6f8" stroke-width="3" opacity=".5"/>
+        <path d="M300 0 L300 160" stroke="#ffc83d" stroke-width="6" stroke-dasharray="18 16"/>
+      </svg>
+    </aside>
     <div class="auth-card">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
@@ -54,6 +79,7 @@
 
       <!-- 차량 등록 -->
       <form id="form-register" class="tab-panel hidden" data-panel="register" autocomplete="off">
+       <div class="reg-grid">
         <label class="field">
           <span>차량번호</span>
           <input name="plate" placeholder="예) 12가 3456" required />
@@ -70,7 +96,6 @@
           <span>최초 운행거리 (Km)</span>
           <input name="initialKm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="계기판 누적거리" required />
         </label>
-        <div class="grid2">
           <label class="field">
             <span>PIN (숫자 4~6자리)</span>
             <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" autocomplete="new-password" required />
@@ -79,13 +104,14 @@
             <span>PIN 확인</span>
             <input name="pin2" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" autocomplete="new-password" required />
           </label>
-        </div>
+       </div>
         <p class="hint">PIN은 PC와 휴대폰에서 로그인할 때 사용합니다. 잊지 않도록 기억해 두세요.</p>
         <button class="btn btn-primary btn-block" type="submit">
           <svg class="i"><use href="#ico-car"/></svg> 차량 등록
         </button>
       </form>
     </div>
+   </div>
     <p class="foot">기록은 클라우드에 저장되어 PC와 휴대폰에서 함께 사용됩니다</p>
   </section>
 
