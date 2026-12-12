@@ -37,6 +37,74 @@
   const buildNote = (project, from, via, to) =>
     [project, from, via, to].map((s) => String(s || '').trim()).filter(Boolean).join('_');
 
+  // ---------- 한/영 자동 변환 (두벌식) ----------
+  // 한글 자판인데 영문 상태로 친 지명(예: wjswn → 전주)을 한글로 바꿔 줌
+  const KEY2JAMO = {
+    q: 'ㅂ', w: 'ㅈ', e: 'ㄷ', r: 'ㄱ', t: 'ㅅ', y: 'ㅛ', u: 'ㅕ', i: 'ㅑ', o: 'ㅐ', p: 'ㅔ',
+    a: 'ㅁ', s: 'ㄴ', d: 'ㅇ', f: 'ㄹ', g: 'ㅎ', h: 'ㅗ', j: 'ㅓ', k: 'ㅏ', l: 'ㅣ',
+    z: 'ㅋ', x: 'ㅌ', c: 'ㅊ', v: 'ㅍ', b: 'ㅠ', n: 'ㅜ', m: 'ㅡ',
+    Q: 'ㅃ', W: 'ㅉ', E: 'ㄸ', R: 'ㄲ', T: 'ㅆ', O: 'ㅒ', P: 'ㅖ',
+  };
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const V2 = { 'ㅗㅏ': 'ㅘ', 'ㅗㅐ': 'ㅙ', 'ㅗㅣ': 'ㅚ', 'ㅜㅓ': 'ㅝ', 'ㅜㅔ': 'ㅞ', 'ㅜㅣ': 'ㅟ', 'ㅡㅣ': 'ㅢ' };
+  const C2 = { 'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴㅎ': 'ㄶ', 'ㄹㄱ': 'ㄺ', 'ㄹㅁ': 'ㄻ', 'ㄹㅂ': 'ㄼ', 'ㄹㅅ': 'ㄽ', 'ㄹㅌ': 'ㄾ', 'ㄹㅍ': 'ㄿ', 'ㄹㅎ': 'ㅀ', 'ㅂㅅ': 'ㅄ' };
+  const isV = (j) => JUNG.includes(j);
+
+  /** 영문 자판 문자열을 한글 음절로 조합. 완전한 음절로만 이루어지지 않으면 null */
+  function engToKor(text) {
+    const words = String(text).split(/(\s+)/);
+    const out = [];
+    for (const word of words) {
+      if (!word || /^\s+$/.test(word)) { out.push(word); continue; }
+      const jamo = [...word].map((ch) => KEY2JAMO[ch] || KEY2JAMO[ch.toLowerCase()]);
+      if (jamo.some((j) => !j)) return null;
+      let res = '', i = 0;
+      while (i < jamo.length) {
+        const c = jamo[i];
+        if (isV(c) || !CHO.includes(c) || !isV(jamo[i + 1])) return null; // 초성+중성 필수
+        let v = jamo[i + 1]; i += 2;
+        if (V2[v + jamo[i]] && isV(jamo[i])) { v = V2[v + jamo[i]]; i++; }
+        let f = '';
+        // 받침: 다음 글자가 모음이면 다음 음절의 초성으로 넘김
+        if (jamo[i] && !isV(jamo[i]) && !isV(jamo[i + 1]) && JONG.includes(jamo[i])) {
+          f = jamo[i]; i++;
+          const two = f + jamo[i];
+          if (C2[two] && jamo[i] && !isV(jamo[i + 1])) { f = C2[two]; i++; }
+        }
+        res += String.fromCharCode(0xac00 + (CHO.indexOf(c) * 21 + JUNG.indexOf(v)) * 28 + JONG.indexOf(f));
+      }
+      out.push(res);
+    }
+    return out.join('');
+  }
+  /** 지명 칸을 벗어날 때: 영문 자판으로 친 것이면 한글로 */
+  function fixRouteInput(el) {
+    const v = el.value.trim();
+    if (!v || !/^[A-Za-z\s]+$/.test(v)) return false;
+    if (el.dataset.keepEng === v) return false; // 바꾼 뒤 같은 영문을 다시 치면 영문 그대로 둠
+    const k = engToKor(v);
+    if (!k) return false;
+    el.dataset.keepEng = v;
+    el.value = k;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    toast(`"${v}" → "${k}" 한글로 바꿨습니다. (영문이 맞으면 다시 입력하세요)`);
+    return true;
+  }
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (el.matches && el.matches('[data-k="from"],[data-k="via"],[data-k="to"],#form-edit [name="from"],#form-edit [name="via"],#form-edit [name="to"]')) fixRouteInput(el);
+  });
+  // 숫자 칸: 숫자와 소수점만
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.matches && el.matches('input[inputmode="decimal"]')) {
+      const clean = el.value.replace(/[^\d.,]/g, '');
+      if (clean !== el.value) el.value = clean;
+    }
+  }, true);
+
   /** 날짜순 정렬 + 직전/누적거리·비고 계산 (서버와 같은 규칙) */
   function recompute(vehicle, list) {
     list.sort((a, b) => a.date.localeCompare(b.date));
@@ -356,11 +424,11 @@
         <span class="no">${i + 1}</span>
         <label class="f-date">운행일자<input type="date" data-k="date" value="${r.date}" required /></label>
         <label class="f-prev">직전거리(Km)<input data-k="prev" readonly tabindex="-1" /></label>
-        <label class="f-total">누적거리(Km)<input type="number" inputmode="decimal" step="0.1" data-k="total" value="${esc(r.total)}" placeholder="계기판" /></label>
-        <label class="f-dist">주행거리(Km)<input type="number" inputmode="decimal" step="0.1" min="0" data-k="dist" value="${esc(r.dist)}" placeholder="0" /></label>
-        <label class="f-from">출발지<input data-k="from" value="${esc(r.from)}" placeholder="출발지" list="place-list" /></label>
-        <label class="f-via">경유지<input data-k="via" value="${esc(r.via)}" placeholder="(선택)" list="place-list" /></label>
-        <label class="f-to">도착지<input data-k="to" value="${esc(r.to)}" placeholder="도착지" list="place-list" /></label>
+        <label class="f-total">누적거리(Km)<input type="text" inputmode="decimal" autocomplete="off" step="0.1" data-k="total" value="${esc(r.total)}" placeholder="계기판" /></label>
+        <label class="f-dist">주행거리(Km)<input type="text" inputmode="decimal" autocomplete="off" step="0.1" min="0" data-k="dist" value="${esc(r.dist)}" placeholder="0" /></label>
+        <label class="f-from">출발지<input data-k="from" lang="ko" value="${esc(r.from)}" placeholder="출발지" list="place-list" /></label>
+        <label class="f-via">경유지<input data-k="via" lang="ko" value="${esc(r.via)}" placeholder="(선택)" list="place-list" /></label>
+        <label class="f-to">도착지<input data-k="to" lang="ko" value="${esc(r.to)}" placeholder="도착지" list="place-list" /></label>
         <button type="button" class="del" title="행 삭제" aria-label="행 삭제"><svg class="i"><use href="#ico-x"/></svg></button>
         <div class="note-preview"><svg class="i"><use href="#ico-pin"/></svg>비고 <b data-note></b></div>
         <div class="msg" data-msg></div>

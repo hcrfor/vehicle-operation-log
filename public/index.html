@@ -94,7 +94,7 @@
         </label>
         <label class="field">
           <span>최초 운행거리 (Km)</span>
-          <input name="initialKm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="계기판 누적거리" required />
+          <input name="initialKm" type="text" inputmode="decimal" autocomplete="off" min="0" step="0.1" placeholder="계기판 누적거리" required />
         </label>
           <label class="field">
             <span>PIN (숫자 4~6자리)</span>
@@ -259,11 +259,11 @@
       <div class="grid2">
         <label class="field"><span>운행일자</span><input type="date" name="date" required /></label>
         <label class="field"><span>직전거리 (Km)</span><input name="prevKm" readonly tabindex="-1" /></label>
-        <label class="field"><span>누적거리 (Km)</span><input name="totalKm" type="number" inputmode="decimal" step="0.1" /></label>
-        <label class="field"><span>주행거리 (Km)</span><input name="distKm" type="number" inputmode="decimal" step="0.1" min="0" required /></label>
-        <label class="field"><span>출발지</span><input name="from" required /></label>
-        <label class="field"><span>경유지</span><input name="via" placeholder="(선택)" /></label>
-        <label class="field"><span>도착지</span><input name="to" required /></label>
+        <label class="field"><span>누적거리 (Km)</span><input name="totalKm" type="text" inputmode="decimal" autocomplete="off" step="0.1" /></label>
+        <label class="field"><span>주행거리 (Km)</span><input name="distKm" type="text" inputmode="decimal" autocomplete="off" step="0.1" min="0" required /></label>
+        <label class="field"><span>출발지</span><input name="from" lang="ko" required /></label>
+        <label class="field"><span>경유지</span><input name="via" lang="ko" placeholder="(선택)" /></label>
+        <label class="field"><span>도착지</span><input name="to" lang="ko" required /></label>
         <label class="field"><span>비고 (자동)</span><input name="note" readonly tabindex="-1" /></label>
       </div>
       <p class="hint">주행거리를 바꾸면 이후 기록들의 직전·누적거리가 자동으로 다시 계산됩니다.</p>
@@ -281,7 +281,7 @@
       <label class="field"><span>차량번호</span><input name="plate" readonly tabindex="-1" /></label>
       <label class="field"><span>운전자 이름</span><input name="driver" required /></label>
       <label class="field"><span>사업명</span><input name="project" required /></label>
-      <label class="field"><span>최초 운행거리 (Km)</span><input name="initialKm" type="number" inputmode="decimal" step="0.1" min="0" required /></label>
+      <label class="field"><span>최초 운행거리 (Km)</span><input name="initialKm" type="text" inputmode="decimal" autocomplete="off" step="0.1" min="0" required /></label>
       <label class="field"><span>새 PIN (바꿀 때만 입력)</span><input name="newPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="변경하지 않으면 비워두세요" autocomplete="new-password" /></label>
       <p class="hint">사업명을 바꾸면 기존 기록의 비고도 새 사업명으로 갱신됩니다.</p>
       <div class="sheet-btns">
